@@ -1,0 +1,13 @@
+{
+  "engine": "python",
+  "package_version": "0.3.0",
+  "engine_version": "m4-2026.11.28",
+  "settings": {
+    "initial_agents": 24,
+    "ticks": 24,
+    "generation_length": 8,
+    "seed": 42,
+    "shock_profile": "baseline"
+  },
+  "digest": "615dfc020082cc2c715028eeeb7b8b3b58e19dc5148a7b760fb033a532997258"
+}

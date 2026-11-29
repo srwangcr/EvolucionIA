@@ -1,0 +1,29 @@
+{
+  "run_id": "12931d1515374b6da8a0520726f62939",
+  "dataset": "data/spy_ohlcv_2024.csv",
+  "metrics": {
+    "aligned_points": 120,
+    "mape_price": 29.881051,
+    "mean_return_gap": 0.01458269,
+    "volatility_gap": 0.06609263,
+    "directional_accuracy": 0.487395,
+    "ks_distance": 0.184874,
+    "composite_score": 23.125445
+  },
+  "stylized_facts": {
+    "simulated_excess_kurtosis": 2.838733,
+    "real_excess_kurtosis": 0.049203,
+    "kurtosis_gap": 2.78953,
+    "simulated_autocorrelation": -0.12809,
+    "real_autocorrelation": -0.064165,
+    "autocorrelation_gap": 0.063925,
+    "fat_tails": true,
+    "volatility_clustering": false,
+    "penalty": 10.170094
+  },
+  "membership_recommendations": [
+    "Reducir momentum_bias promedio y elevar sell_threshold en especuladores para amortiguar oscilaciones.",
+    "Aumentar el peso de tendencia en reglas de compra/venta para mejorar coherencia direccional.",
+    "Recalibrar buy_threshold/sell_threshold por especie con optimizacion por grid search usando este score compuesto."
+  ]
+}

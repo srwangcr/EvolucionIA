@@ -31,9 +31,10 @@ class PolarsMatcher:
     Matcher de órdenes usando Polars para operaciones vectorizadas.
     """
 
-    def __init__(self, seed: int | None = None):
+    def __init__(self, seed: int | None = None, resource: str = "ore"):
         self.rng = random.Random(seed)
         self._seed = seed
+        self.resource = resource
 
     def match(
         self,
@@ -102,7 +103,7 @@ class PolarsMatcher:
             tx = {
                 "buyer_id": row["agent_id"],
                 "seller_id": row["agent_id_seller"],
-                "resource": "ore",
+                "resource": self.resource,
                 "price": round(price, 4),
                 "quantity": max_quantity,
             }
@@ -134,10 +135,11 @@ class HybridMatcher:
     Matcher híbrido: Polars para lotes grandes, Python para lotes pequeños.
     """
     
-    def __init__(self, threshold: int = 50, seed: int | None = None):
-        self.polars = PolarsMatcher(seed)
+    def __init__(self, threshold: int = 50, seed: int | None = None, resource: str = "ore"):
+        self.polars = PolarsMatcher(seed, resource=resource)
         self.threshold = threshold
         self.rng = random.Random(seed)
+        self.resource = resource
 
     def match(
         self,
@@ -146,15 +148,9 @@ class HybridMatcher:
         price: float,
         max_quantity: int = 1,
     ) -> MatchResult:
-        """Elige método según tamaño."""
-        # ⬇️ LOGS PARA DIAGNÓSTICO
-        print(f"🔍 MATCH: {len(buyers)} buyers, {len(sellers)} sellers, threshold={self.threshold}")
-        
+        """Elige método según tamaño. No muta agentes: la simulación aplica las transacciones."""
         if len(buyers) <= self.threshold or len(sellers) <= self.threshold:
-            print(f"🐍 Usando Python fallback")
             return self._python_match(buyers, sellers, price, max_quantity)
-        
-        print(f"⚡ Usando Polars vectorizado")
         return self.polars.match(buyers, sellers, price, max_quantity)
 
     def _python_match(
@@ -176,37 +172,24 @@ class HybridMatcher:
         matched_sellers = []
 
         for buyer in buyer_pool:
-            # Buscar vendedor con inventario
-            seller = None
-            for s in seller_pool:
-                if s.agent_id != buyer.agent_id and s.inventory > 0:
-                    seller = s
-                    break
-            
-            if seller is None:
-                continue
-                
-            if buyer.balance < price:
+            seller = next(
+                (s for s in seller_pool if s.agent_id != buyer.agent_id and s.inventory > 0),
+                None,
+            )
+            if seller is None or buyer.balance < price:
                 continue
 
-            # Ejecutar transacción
-            buyer.balance -= price
-            buyer.inventory += max_quantity
-            seller.balance += price
-            seller.inventory -= max_quantity
-
+            # La ejecución la aplica SimulationEngine._apply_transactions (una sola vez).
             transactions.append({
                 "buyer_id": buyer.agent_id,
                 "seller_id": seller.agent_id,
-                "resource": "ore",
+                "resource": self.resource,
                 "price": round(price, 4),
                 "quantity": max_quantity,
             })
             matched_buyers.append(buyer.agent_id)
             matched_sellers.append(seller.agent_id)
-
-            if seller.inventory <= 0:
-                seller_pool = [s for s in seller_pool if s.agent_id != seller.agent_id]
+            seller_pool = [s for s in seller_pool if s.agent_id != seller.agent_id]
 
         return MatchResult(
             transactions=transactions,

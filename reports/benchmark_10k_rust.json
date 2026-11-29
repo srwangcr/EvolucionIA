@@ -1,0 +1,16 @@
+{
+  "engine": "rust",
+  "initial_agents": 10000,
+  "final_agents": 6765,
+  "ticks": 1000,
+  "seconds": 175.339,
+  "ticks_per_second": 5.703,
+  "generations": 66,
+  "transactions": 1336470,
+  "final_price": 0.8905,
+  "mean_wealth": 119.5087,
+  "shock_profile": "baseline",
+  "snapshot_every": 50,
+  "environment": "Linux x86_64, Python 3.14, Rust 1.101 nightly, SQLite WAL",
+  "notes": "Ejecución real con CLI `evolucionia benchmark`. Los agentes muertos se eliminan del motor M3, por eso el conteo final es menor al inicial."
+}

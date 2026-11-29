@@ -1,0 +1,55 @@
+name: CI - TRL 8 qualification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  tests:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e '.[dev]'
+      - name: Run full suite (without optional Rust module)
+        run: pytest -q
+
+  rust-reproducibility:
+    name: Rust baseline + statistical regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install and build Rust extension
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e '.[dev]'
+          cd src/evolucionia/_rust && maturin develop --release
+      - name: Verify deterministic baselines and API
+        run: pytest -q
+
+  container:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t evolucionia:ci .
+      - name: Smoke test CLI inside image
+        run: docker run --rm evolucionia:ci evolucionia --help

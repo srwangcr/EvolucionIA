@@ -26,7 +26,13 @@ def test_alembic_upgrade_and_downgrade_roundtrip(tmp_path: Path) -> None:
     engine = create_engine(db_url)
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
-    assert {"simulation_runs", "transactions", "agent_snapshots", "market_snapshots"}.issubset(tables)
+    assert {
+        "simulation_runs",
+        "transactions",
+        "agent_snapshots",
+        "market_snapshots",
+        "simulation_jobs",
+    }.issubset(tables)
 
     command.downgrade(config, "base")
     inspector = inspect(engine)

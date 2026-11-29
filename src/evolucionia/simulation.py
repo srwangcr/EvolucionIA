@@ -6,12 +6,42 @@ from statistics import mean
 
 from sqlalchemy.orm import Session
 
-from .config import Settings
+from .config import BehaviorParams, Settings
 from .database import finalize_run, init_db, new_run_id, save_tick, start_run
 from .genetics import build_child, build_toolbox, rank_children
 from .models import Agent, Species, create_agent
 from .scaling import build_decision_backend
 from .matching import HybridMatcher
+from .shocks import build_shock_schedule, shock_factor
+
+# Perfil por especie: (balance, inventario, energía, producción, multiplicadores).
+_SPECIES_PROFILE: dict[Species, tuple[float, int, float, int, float, float, float, float]] = {
+    Species.MINER: (100.0, 10, 15.0, 3, 4.5, 0.7, 0.92, 1.21),
+    Species.SPECULATOR: (150.0, 5, 12.0, 1, 5.0, 1.6, 1.5, 0.79),
+    Species.CONSUMER: (80.0, 3, 18.0, 1, 5.0, 0.4, 0.58, 0.64),
+    Species.MARKET_MAKER: (180.0, 8, 14.0, 1, 6.0, 0.5, 0.7, 0.86),
+    Species.ARBITRAGEUR: (120.0, 6, 13.0, 1, 4.0, 0.9, 1.0, 1.14),
+    Species.REGULATOR: (200.0, 12, 20.0, 1, 6.0, 0.3, 0.3, 0.57),
+}
+
+
+def agent_parameters(species: Species, behavior: BehaviorParams) -> dict[str, float | int]:
+    """Parámetros iniciales de un agente, derivados de la configuración de calibración."""
+    balance, inventory, energy, production, sell_offset, risk_mul, momentum_mul, reproduction_mul = _SPECIES_PROFILE[species]
+    buy_bias_field = f"{species.value}_buy_bias"
+    buy_bias = getattr(behavior, buy_bias_field, 1.0)
+    return {
+        "balance": balance,
+        "inventory": inventory,
+        "energy": energy,
+        "buy_threshold": round(behavior.buy_threshold_base * buy_bias, 4),
+        "sell_threshold": round(behavior.buy_threshold_base * buy_bias + sell_offset, 4),
+        "production_rate": production,
+        "risk_tolerance": round(min(1.5, max(0.05, behavior.risk_tolerance_base * risk_mul)), 4),
+        "momentum_bias": round(min(1.5, max(0.05, behavior.momentum_bias_base * momentum_mul)), 4),
+        "reproduction_drive": round(min(1.5, max(0.05, behavior.reproduction_drive_base * reproduction_mul)), 4),
+    }
+
 
 
 @dataclass
@@ -37,50 +67,22 @@ class SimulationEngine:
         self.run_id = new_run_id()
         self.toolbox = build_toolbox(settings.seed)
         self.decision_backend = build_decision_backend(settings.compute_backend, settings.compute_workers)
-        self.matcher = HybridMatcher(threshold=50, seed=settings.seed)
+        self.matcher = HybridMatcher(threshold=50, seed=settings.seed, resource=settings.resource_name)
+        self._shock_schedule = build_shock_schedule(settings.ticks, settings.shock_profile, settings.seed)
 
     def _create_agents(self, count: int) -> list[Agent]:
-        species_cycle = [Species.MINER, Species.SPECULATOR, Species.CONSUMER]
+        behavior = self.settings.behavior or BehaviorParams()
+        cycle = [Species(name) for name in self.settings.species_cycle]
         agents: list[Agent] = []
         for agent_id in range(1, count + 1):
-            species = species_cycle[(agent_id - 1) % len(species_cycle)]
-            if species == Species.MINER:
-                balance, inventory, energy = 100.0, 10, 15.0
-                buy_threshold, sell_threshold, production_rate = 9.5, 14.0, 3
-                risk_tolerance, momentum_bias, reproduction_drive = 0.35, 0.55, 0.85
-            elif species == Species.SPECULATOR:
-                balance, inventory, energy = 150.0, 5, 12.0
-                buy_threshold, sell_threshold, production_rate = 8.5, 13.5, 1
-                risk_tolerance, momentum_bias, reproduction_drive = 0.8, 0.9, 0.55
-            else:
-                balance, inventory, energy = 80.0, 3, 18.0
-                buy_threshold, sell_threshold, production_rate = 10.5, 15.5, 1
-                risk_tolerance, momentum_bias, reproduction_drive = 0.2, 0.35, 0.45
-            agents.append(
-                create_agent(
-                    agent_id=agent_id,
-                    species=species,
-                    balance=balance,
-                    inventory=inventory,
-                    energy=energy,
-                    buy_threshold=buy_threshold,
-                    sell_threshold=sell_threshold,
-                    production_rate=production_rate,
-                    risk_tolerance=risk_tolerance,
-                    momentum_bias=momentum_bias,
-                    reproduction_drive=reproduction_drive,
-                )
-            )
+            species = cycle[(agent_id - 1) % len(cycle)]
+            agents.append(create_agent(agent_id=agent_id, species=species, **agent_parameters(species, behavior)))
         return agents
 
     def _macro_shock(self, tick: int) -> float:
-        if tick % 15 == 0 and tick > 0:
-            return 1.25
-        if tick % 10 == 0 and tick > 0:
-            return 0.88
-        if tick % 7 == 0 and tick > 0:
-            return 1.08
-        return 1.0
+        if 1 <= tick <= len(self._shock_schedule):
+            return self._shock_schedule[tick - 1]
+        return shock_factor(tick, self.settings.shock_profile, self.settings.seed)
 
     def _alive_agents(self) -> list[Agent]:
         return [agent for agent in self.agents if agent.alive]
@@ -98,10 +100,17 @@ class SimulationEngine:
                     agent.energy = min(20.0, agent.energy + 3.0)
                 else:
                     agent.energy = max(0.0, agent.energy - 3.0 * scarcity)
-            else:
+            elif agent.species == Species.MARKET_MAKER:
+                # Cobran una comisión por dotar de liquidez al libro.
+                agent.balance += 0.25 / max(0.75, scarcity)
+                agent.energy = max(0.0, agent.energy - 0.9 * scarcity)
+            elif agent.species == Species.ARBITRAGEUR:
+                agent.energy = max(0.0, agent.energy - 0.8 * scarcity)
+            else:  # SPECULATOR / REGULATOR
                 agent.energy = max(0.0, agent.energy - 0.8 * scarcity)
 
-            if agent.energy <= 0 and agent.species != Species.SPECULATOR and agent.inventory <= 0:
+            non_consumers = {Species.SPECULATOR, Species.MARKET_MAKER, Species.ARBITRAGEUR, Species.REGULATOR}
+            if agent.energy <= 0 and agent.species not in non_consumers and agent.inventory <= 0:
                 agent.alive = False
 
     def _intent_lists(self, price: float, trend: float) -> tuple[list[Agent], list[Agent]]:
@@ -127,10 +136,8 @@ class SimulationEngine:
             return []
 
         result = self.matcher.match(buyers, sellers, price, max_quantity=1)
-
-        if len(buyers) > self.matcher.threshold or len(sellers) > self.matcher.threshold:
-            self._apply_transactions(result.transactions)
-
+        # El matcher es puro: los balances se actualizan una sola vez aquí.
+        self._apply_transactions(result.transactions)
         return result.transactions
 
     def _apply_transactions(self, transactions: list[dict]) -> None:
@@ -147,7 +154,8 @@ class SimulationEngine:
     def _price_update(self, base_price: float, buyers: list[Agent], sellers: list[Agent], shock: float) -> float:
         pressure = len(buyers) - len(sellers)
         alive_count = max(1, len(self._alive_agents()))
-        swing = 0.08 * pressure / alive_count  # ← 0.04 → 0.08
+        volatility = (self.settings.behavior or BehaviorParams()).price_volatility
+        swing = volatility * pressure / alive_count
         updated = base_price * (1 + swing) * shock
         return max(0.75, min(250.0, updated))
 
@@ -259,7 +267,8 @@ class SimulationEngine:
                         survivors=len(alive_agents),
                     )
                 )
-                save_tick(self.session, self.run_id, tick, market_row, transactions, self._agent_rows())
+                agent_rows = self._agent_rows() if tick % max(1, self.settings.snapshot_every) == 0 else []
+                save_tick(self.session, self.run_id, tick, market_row, transactions, agent_rows)
 
                 last_close = previous_close
                 previous_close = close_price

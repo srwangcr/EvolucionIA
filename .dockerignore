@@ -1,0 +1,14 @@
+.git/
+.github/
+.vscode/
+**/__pycache__/
+*.py[cod]
+*.db
+*.db-wal
+*.db-shm
+*.egg-info/
+src/evolucionia/_rust/target/
+exports/
+.pytest_cache/
+.mypy_cache/
+.venv/

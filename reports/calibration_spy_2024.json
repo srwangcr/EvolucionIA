@@ -1,0 +1,394 @@
+{
+  "best_params": {
+    "buy_threshold_base": 9.610674501090102,
+    "sell_threshold_base": 11.903547889752964,
+    "miner_buy_bias": 0.623155759170958,
+    "speculator_buy_bias": 1.1061424178046562,
+    "consumer_buy_bias": 1.253404377931152,
+    "market_maker_buy_bias": 1.022170202154698,
+    "arbitrageur_buy_bias": 1.0030162585983757,
+    "regulator_buy_bias": 0.9055280746745114,
+    "risk_tolerance_base": 0.16818377349415922,
+    "momentum_bias_base": 1.0404673265531625,
+    "reproduction_drive_base": 1.150244511254707,
+    "price_volatility": 0.10986507756175637
+  },
+  "best_score": 19.23884,
+  "study_name": "evolucionia_calibration",
+  "n_trials": 20,
+  "best_metrics": {
+    "mape_price": 29.881051,
+    "directional_accuracy": 0.487395,
+    "volatility_gap": 0.06609263,
+    "ks_distance": 0.184874,
+    "composite_score": 23.125445,
+    "stylized_penalty": 10.17009366144418
+  },
+  "min_score_for_acceptance": 25.0,
+  "accepted": true,
+  "dataset": "data/spy_ohlcv_2024.csv",
+  "engine": "rust",
+  "seed": 42,
+  "trial_history": [
+    {
+      "trial": 0,
+      "score": 23.635179,
+      "params": {
+        "buy_threshold_base": 8.745401188473625,
+        "sell_threshold_base": 19.50714306409916,
+        "miner_buy_bias": 1.185595153449124,
+        "speculator_buy_bias": 1.0789267873576291,
+        "consumer_buy_bias": 0.7248149123539491,
+        "market_maker_buy_bias": 0.724795616268962,
+        "arbitrageur_buy_bias": 0.6464668897345596,
+        "regulator_buy_bias": 1.2929409166199481,
+        "risk_tolerance_base": 0.7612265129175296,
+        "momentum_bias_base": 0.87887983557565,
+        "reproduction_drive_base": 0.22058449429580246,
+        "price_volatility": 0.1457873793026792
+      }
+    },
+    {
+      "trial": 1,
+      "score": 23.900951,
+      "params": {
+        "buy_threshold_base": 13.324426408004218,
+        "sell_threshold_base": 12.123391106782762,
+        "miner_buy_bias": 0.7454599737656804,
+        "speculator_buy_bias": 0.746723607882747,
+        "consumer_buy_bias": 0.8433937943676302,
+        "market_maker_buy_bias": 1.0198051453057901,
+        "arbitrageur_buy_bias": 0.9455560149136926,
+        "regulator_buy_bias": 0.8329833121584335,
+        "risk_tolerance_base": 0.7730381841946173,
+        "momentum_bias_base": 0.253443246717246,
+        "reproduction_drive_base": 0.49214464853521817,
+        "price_volatility": 0.06129065806111683
+      }
+    },
+    {
+      "trial": 2,
+      "score": 20.490736,
+      "params": {
+        "buy_threshold_base": 9.56069984217036,
+        "sell_threshold_base": 17.851759613930135,
+        "miner_buy_bias": 0.7597390257266877,
+        "speculator_buy_bias": 1.0113875507308892,
+        "consumer_buy_bias": 1.0739316550896338,
+        "market_maker_buy_bias": 0.6371603301759982,
+        "arbitrageur_buy_bias": 1.0860358815211506,
+        "regulator_buy_bias": 0.7364192989498332,
+        "risk_tolerance_base": 0.17155675228380746,
+        "momentum_bias_base": 1.1437740909786664,
+        "reproduction_drive_base": 1.1656320330745593,
+        "price_volatility": 0.12317562873630454
+      }
+    },
+    {
+      "trial": 3,
+      "score": 23.418074,
+      "params": {
+        "buy_threshold_base": 8.046137691733707,
+        "sell_threshold_base": 10.97672114006384,
+        "miner_buy_bias": 1.1473864212097253,
+        "speculator_buy_bias": 0.952121994991681,
+        "consumer_buy_bias": 0.697630587875823,
+        "market_maker_buy_bias": 0.996141528089016,
+        "arbitrageur_buy_bias": 0.6275108168921747,
+        "regulator_buy_bias": 1.3274563216630255,
+        "risk_tolerance_base": 0.3846579797600186,
+        "momentum_bias_base": 0.8287745127893801,
+        "reproduction_drive_base": 0.511711076089411,
+        "price_volatility": 0.0828095229648935
+      }
+    },
+    {
+      "trial": 4,
+      "score": 25.008401,
+      "params": {
+        "buy_threshold_base": 10.467102793432797,
+        "sell_threshold_base": 11.84854455525527,
+        "miner_buy_bias": 1.3756677022116468,
+        "speculator_buy_bias": 1.2201062586888916,
+        "consumer_buy_bias": 1.3515991532513512,
+        "market_maker_buy_bias": 1.315861880342119,
+        "arbitrageur_buy_bias": 1.0783199830488681,
+        "regulator_buy_bias": 1.3374993880184933,
+        "risk_tolerance_base": 0.19734175225711142,
+        "momentum_bias_base": 0.3155811486610597,
+        "reproduction_drive_base": 0.24522728891053808,
+        "price_volatility": 0.055546246306857006
+      }
+    },
+    {
+      "trial": 5,
+      "score": 20.682311,
+      "params": {
+        "buy_threshold_base": 8.88677289689482,
+        "sell_threshold_base": 12.713490317738959,
+        "miner_buy_bias": 1.2629900073215434,
+        "speculator_buy_bias": 0.8854026613548713,
+        "consumer_buy_bias": 0.8247476077499045,
+        "market_maker_buy_bias": 1.0341568665265988,
+        "arbitrageur_buy_bias": 0.7127393799798101,
+        "regulator_buy_bias": 1.2417575846032318,
+        "risk_tolerance_base": 0.1820057080477479,
+        "momentum_bias_base": 1.185575630260569,
+        "reproduction_drive_base": 0.9722447692966574,
+        "price_volatility": 0.03782019541478413
+      }
+    },
+    {
+      "trial": 6,
+      "score": 24.486537,
+      "params": {
+        "buy_threshold_base": 5.055221171236024,
+        "sell_threshold_base": 18.15461428454834,
+        "miner_buy_bias": 1.1654858750780936,
+        "speculator_buy_bias": 1.1832057344327898,
+        "consumer_buy_bias": 1.2170162773487565,
+        "market_maker_buy_bias": 0.6592357213872723,
+        "arbitrageur_buy_bias": 0.886772582835418,
+        "regulator_buy_bias": 0.6926952476201037,
+        "risk_tolerance_base": 1.0494137684631528,
+        "momentum_bias_base": 0.7856279395103136,
+        "reproduction_drive_base": 0.5308980248526491,
+        "price_volatility": 0.01889816904004331
+      }
+    },
+    {
+      "trial": 7,
+      "score": 24.051594,
+      "params": {
+        "buy_threshold_base": 8.109823217156622,
+        "sell_threshold_base": 13.251833220267471,
+        "miner_buy_bias": 1.1836849426704512,
+        "speculator_buy_bias": 1.1100459770841704,
+        "consumer_buy_bias": 1.309770194061061,
+        "market_maker_buy_bias": 0.9777719401295594,
+        "arbitrageur_buy_bias": 0.6956753967506413,
+        "regulator_buy_bias": 1.1705958297783958,
+        "risk_tolerance_base": 0.9368635534785871,
+        "momentum_bias_base": 0.7174049173264457,
+        "reproduction_drive_base": 0.9709671799545609,
+        "price_volatility": 0.07913138349101469
+      }
+    },
+    {
+      "trial": 8,
+      "score": 23.096866,
+      "params": {
+        "buy_threshold_base": 10.22732829381994,
+        "sell_threshold_base": 14.275410183585496,
+        "miner_buy_bias": 0.6203353013952762,
+        "speculator_buy_bias": 0.6863131415946435,
+        "consumer_buy_bias": 0.6251433485493874,
+        "market_maker_buy_bias": 1.1091283290110243,
+        "arbitrageur_buy_bias": 0.8514847848610613,
+        "regulator_buy_bias": 1.0068565529317621,
+        "risk_tolerance_base": 1.0983231213187021,
+        "momentum_bias_base": 0.37422145206376245,
+        "reproduction_drive_base": 0.6103829230356297,
+        "price_volatility": 0.1157771593960268
+      }
+    },
+    {
+      "trial": 9,
+      "score": 20.857077,
+      "params": {
+        "buy_threshold_base": 7.287981654916225,
+        "sell_threshold_base": 10.76979909828793,
+        "miner_buy_bias": 0.8318011623310144,
+        "speculator_buy_bias": 0.7289770298032034,
+        "consumer_buy_bias": 1.3437581218740584,
+        "market_maker_buy_bias": 1.2464963036515335,
+        "arbitrageur_buy_bias": 1.1067230052083388,
+        "regulator_buy_bias": 1.2971684721501742,
+        "risk_tolerance_base": 0.9840392845890258,
+        "momentum_bias_base": 0.3052270647746394,
+        "reproduction_drive_base": 1.0925589984899777,
+        "price_volatility": 0.0855079138681911
+      }
+    },
+    {
+      "trial": 10,
+      "score": 24.38712,
+      "params": {
+        "buy_threshold_base": 5.539188985180992,
+        "sell_threshold_base": 15.62429468572045,
+        "miner_buy_bias": 0.897352886274992,
+        "speculator_buy_bias": 1.089525531054079,
+        "consumer_buy_bias": 0.8986452368563563,
+        "market_maker_buy_bias": 0.8875411487464149,
+        "arbitrageur_buy_bias": 1.3705335565621826,
+        "regulator_buy_bias": 0.7146147595277444,
+        "risk_tolerance_base": 0.38166658142160065,
+        "momentum_bias_base": 1.1863629358813168,
+        "reproduction_drive_base": 1.1767664415712271,
+        "price_volatility": 0.14202957292588786
+      }
+    },
+    {
+      "trial": 11,
+      "score": 20.767512,
+      "params": {
+        "buy_threshold_base": 8.935735019950563,
+        "sell_threshold_base": 19.833044639704163,
+        "miner_buy_bias": 1.192725122670476,
+        "speculator_buy_bias": 0.9910478385369031,
+        "consumer_buy_bias": 1.2307481084530272,
+        "market_maker_buy_bias": 0.9113870253348955,
+        "arbitrageur_buy_bias": 1.0197110962479334,
+        "regulator_buy_bias": 1.1015910891755576,
+        "risk_tolerance_base": 0.11229898067070188,
+        "momentum_bias_base": 1.0577556143796563,
+        "reproduction_drive_base": 1.040326110736809,
+        "price_volatility": 0.13841803670651084
+      }
+    },
+    {
+      "trial": 12,
+      "score": 21.461663,
+      "params": {
+        "buy_threshold_base": 9.196180729609814,
+        "sell_threshold_base": 12.071208826855933,
+        "miner_buy_bias": 1.333512772759603,
+        "speculator_buy_bias": 0.8616330258402125,
+        "consumer_buy_bias": 0.9221144511979927,
+        "market_maker_buy_bias": 0.780128970315628,
+        "arbitrageur_buy_bias": 0.8804126025386524,
+        "regulator_buy_bias": 0.9910077456327815,
+        "risk_tolerance_base": 0.3489839497409405,
+        "momentum_bias_base": 1.1355407852633346,
+        "reproduction_drive_base": 0.9996724831820014,
+        "price_volatility": 0.08218280535766058
+      }
+    },
+    {
+      "trial": 13,
+      "score": 21.16633,
+      "params": {
+        "buy_threshold_base": 8.198424329423371,
+        "sell_threshold_base": 14.006047743311456,
+        "miner_buy_bias": 0.8817588468450049,
+        "speculator_buy_bias": 0.8590879728402789,
+        "consumer_buy_bias": 0.8522068620687482,
+        "market_maker_buy_bias": 0.8899141511733195,
+        "arbitrageur_buy_bias": 1.0812238195552892,
+        "regulator_buy_bias": 1.2171492972789055,
+        "risk_tolerance_base": 0.14332781400649486,
+        "momentum_bias_base": 1.1963935405473156,
+        "reproduction_drive_base": 1.1393054991884954,
+        "price_volatility": 0.05471507311660813
+      }
+    },
+    {
+      "trial": 14,
+      "score": 23.658783,
+      "params": {
+        "buy_threshold_base": 12.01591979277125,
+        "sell_threshold_base": 12.587515931037775,
+        "miner_buy_bias": 0.8851460989973201,
+        "speculator_buy_bias": 0.9513340398516439,
+        "consumer_buy_bias": 0.9609628214154935,
+        "market_maker_buy_bias": 1.076586583083211,
+        "arbitrageur_buy_bias": 0.7945578502078829,
+        "regulator_buy_bias": 1.3527798188960154,
+        "risk_tolerance_base": 0.24696313794075175,
+        "momentum_bias_base": 1.129839636688987,
+        "reproduction_drive_base": 0.8807883698645728,
+        "price_volatility": 0.07007616769605736
+      }
+    },
+    {
+      "trial": 15,
+      "score": 23.860664,
+      "params": {
+        "buy_threshold_base": 10.037469306224839,
+        "sell_threshold_base": 16.424383989072282,
+        "miner_buy_bias": 1.2459950256052046,
+        "speculator_buy_bias": 0.885223141436029,
+        "consumer_buy_bias": 1.09642131326962,
+        "market_maker_buy_bias": 1.2654316637612888,
+        "arbitrageur_buy_bias": 0.6585750209260482,
+        "regulator_buy_bias": 1.2948596929042842,
+        "risk_tolerance_base": 0.14292511852672254,
+        "momentum_bias_base": 0.9909340947986744,
+        "reproduction_drive_base": 1.1277831150409632,
+        "price_volatility": 0.03269203929437053
+      }
+    },
+    {
+      "trial": 16,
+      "score": 19.23884,
+      "params": {
+        "buy_threshold_base": 9.610674501090102,
+        "sell_threshold_base": 11.903547889752964,
+        "miner_buy_bias": 0.623155759170958,
+        "speculator_buy_bias": 1.1061424178046562,
+        "consumer_buy_bias": 1.253404377931152,
+        "market_maker_buy_bias": 1.022170202154698,
+        "arbitrageur_buy_bias": 1.0030162585983757,
+        "regulator_buy_bias": 0.9055280746745114,
+        "risk_tolerance_base": 0.16818377349415922,
+        "momentum_bias_base": 1.0404673265531625,
+        "reproduction_drive_base": 1.150244511254707,
+        "price_volatility": 0.10986507756175637
+      }
+    },
+    {
+      "trial": 17,
+      "score": 23.83013,
+      "params": {
+        "buy_threshold_base": 12.170736791293919,
+        "sell_threshold_base": 19.87694269515773,
+        "miner_buy_bias": 0.675860688791572,
+        "speculator_buy_bias": 1.0723639161940637,
+        "consumer_buy_bias": 1.0724658640169915,
+        "market_maker_buy_bias": 0.7993655087588599,
+        "arbitrageur_buy_bias": 1.1042317503113304,
+        "regulator_buy_bias": 1.0217918428685828,
+        "risk_tolerance_base": 0.26130839184150034,
+        "momentum_bias_base": 1.0682508823625216,
+        "reproduction_drive_base": 1.0053754110253432,
+        "price_volatility": 0.11035038537118631
+      }
+    },
+    {
+      "trial": 18,
+      "score": 19.834673,
+      "params": {
+        "buy_threshold_base": 9.10915244463129,
+        "sell_threshold_base": 13.65322669191618,
+        "miner_buy_bias": 0.6868903713056387,
+        "speculator_buy_bias": 0.9287419928117371,
+        "consumer_buy_bias": 1.3560695370393478,
+        "market_maker_buy_bias": 1.201647647169307,
+        "arbitrageur_buy_bias": 0.9336362089773815,
+        "regulator_buy_bias": 0.9649277651836109,
+        "risk_tolerance_base": 0.13174209856594432,
+        "momentum_bias_base": 1.0151389733728182,
+        "reproduction_drive_base": 0.9152341517395879,
+        "price_volatility": 0.11607823275733738
+      }
+    },
+    {
+      "trial": 19,
+      "score": 19.718588,
+      "params": {
+        "buy_threshold_base": 8.771977780720864,
+        "sell_threshold_base": 13.598463853027877,
+        "miner_buy_bias": 0.7792092353483719,
+        "speculator_buy_bias": 1.1424483970814134,
+        "consumer_buy_bias": 1.2549582858163153,
+        "market_maker_buy_bias": 1.2099334549467375,
+        "arbitrageur_buy_bias": 0.932825414824863,
+        "regulator_buy_bias": 0.8504707638382467,
+        "risk_tolerance_base": 0.1385752111031236,
+        "momentum_bias_base": 1.043426480362144,
+        "reproduction_drive_base": 1.1927569783932632,
+        "price_volatility": 0.13396583729245423
+      }
+    }
+  ]
+}

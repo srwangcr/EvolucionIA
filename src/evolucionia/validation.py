@@ -45,13 +45,29 @@ def _ks_distance(a: pd.Series, b: pd.Series) -> float:
     return float(np.max(np.abs(cdf_a - cdf_b)))
 
 
-def compare_market_series(simulated_market: pd.DataFrame, real_market: pd.DataFrame) -> BacktestMetrics:
+def compare_market_series(
+    simulated_market: pd.DataFrame,
+    real_market: pd.DataFrame,
+    *,
+    normalize: bool = False,
+) -> BacktestMetrics:
+    """Compara series de precios.
+
+    ``normalize=True`` reescala ambas series a su primer valor, permitiendo comparar
+    un simulador con precio inicial 10 contra un activo real cotizado a 500.
+    """
     if simulated_market.empty:
         raise ValueError("No hay snapshots de mercado simulados para validar.")
 
     sim_prices = pd.to_numeric(simulated_market["close_price"], errors="coerce").dropna().reset_index(drop=True)
     real_col = _pick_price_column(real_market)
     real_prices = pd.to_numeric(real_market[real_col], errors="coerce").dropna().reset_index(drop=True)
+
+    if normalize:
+        if sim_prices.empty or real_prices.empty or sim_prices.iloc[0] <= 0 or real_prices.iloc[0] <= 0:
+            raise ValueError("No se pueden normalizar series con primer precio no positivo.")
+        sim_prices = sim_prices / float(sim_prices.iloc[0])
+        real_prices = real_prices / float(real_prices.iloc[0])
 
     aligned = int(min(len(sim_prices), len(real_prices)))
     if aligned < 8:
@@ -122,3 +138,124 @@ def membership_adjustment_recommendations(metrics: BacktestMetrics) -> list[str]
 
 def load_reference_dataset(path: str | Path) -> pd.DataFrame:
     return pd.read_csv(path)
+
+
+# ============================================================
+# Hechos estilizados (TRL 6)
+# ============================================================
+
+
+@dataclass(frozen=True)
+class StylizedFacts:
+    """Comparación de propiedades estadísticas del mercado simulado vs. real."""
+
+    simulated_excess_kurtosis: float
+    real_excess_kurtosis: float
+    kurtosis_gap: float
+    simulated_autocorrelation: float
+    real_autocorrelation: float
+    autocorrelation_gap: float
+    fat_tails: bool
+    volatility_clustering: bool
+    penalty: float
+
+    def as_dict(self) -> dict[str, float | bool]:
+        return {
+            "simulated_excess_kurtosis": round(self.simulated_excess_kurtosis, 6),
+            "real_excess_kurtosis": round(self.real_excess_kurtosis, 6),
+            "kurtosis_gap": round(self.kurtosis_gap, 6),
+            "simulated_autocorrelation": round(self.simulated_autocorrelation, 6),
+            "real_autocorrelation": round(self.real_autocorrelation, 6),
+            "autocorrelation_gap": round(self.autocorrelation_gap, 6),
+            "fat_tails": self.fat_tails,
+            "volatility_clustering": self.volatility_clustering,
+            "penalty": round(self.penalty, 6),
+        }
+
+
+def log_returns(prices: pd.Series | list[float]) -> pd.Series:
+    return _safe_returns(pd.Series(prices))
+
+
+def excess_kurtosis(returns: pd.Series) -> float:
+    """Curtosis en exceso (colas pesadas): 0 equivale a una normal."""
+    values = pd.to_numeric(returns, errors="coerce").dropna().to_numpy(dtype=float)
+    if len(values) < 4:
+        return 0.0
+    centered = values - values.mean()
+    variance = float(np.mean(centered**2))
+    if variance <= 1e-12:
+        return 0.0
+    return float(np.mean(centered**4) / variance**2 - 3.0)
+
+
+def absolute_return_autocorrelation(returns: pd.Series, lag: int = 1) -> float:
+    """Autocorrelación de |retornos|: mide clustering de volatilidad."""
+    values = np.abs(pd.to_numeric(returns, errors="coerce").dropna().to_numpy(dtype=float))
+    if len(values) <= lag + 2:
+        return 0.0
+    left, right = values[:-lag], values[lag:]
+    left_std, right_std = left.std(ddof=0), right.std(ddof=0)
+    if left_std <= 1e-12 or right_std <= 1e-12:
+        return 0.0
+    return float(np.corrcoef(left, right)[0, 1])
+
+
+def analyze_stylized_facts(
+    simulated_returns: pd.Series,
+    real_returns: pd.Series,
+    *,
+    min_points: int = 20,
+) -> StylizedFacts:
+    """Evalúa colas pesadas y clustering de volatilidad de ambas series."""
+    sim = pd.to_numeric(simulated_returns, errors="coerce").dropna()
+    real = pd.to_numeric(real_returns, errors="coerce").dropna()
+    if len(sim) < min_points or len(real) < min_points:
+        raise ValueError(f"Se necesitan al menos {min_points} retornos para analizar hechos estilizados.")
+
+    sim_kurtosis = excess_kurtosis(sim)
+    real_kurtosis = excess_kurtosis(real)
+    sim_autocorr = absolute_return_autocorrelation(sim)
+    real_autocorr = absolute_return_autocorrelation(real)
+
+    kurtosis_gap = abs(sim_kurtosis - real_kurtosis)
+    autocorrelation_gap = abs(sim_autocorr - real_autocorr)
+    fat_tails = sim_kurtosis >= min(1.0, max(0.0, real_kurtosis))
+    volatility_clustering = sim_autocorr >= min(0.1, max(0.0, real_autocorr))
+    penalty = min(100.0, kurtosis_gap * 2.5 + autocorrelation_gap * 50.0)
+
+    return StylizedFacts(
+        simulated_excess_kurtosis=sim_kurtosis,
+        real_excess_kurtosis=real_kurtosis,
+        kurtosis_gap=kurtosis_gap,
+        simulated_autocorrelation=sim_autocorr,
+        real_autocorrelation=real_autocorr,
+        autocorrelation_gap=autocorrelation_gap,
+        fat_tails=fat_tails,
+        volatility_clustering=volatility_clustering,
+        penalty=penalty,
+    )
+
+
+def facts_from_series(
+    simulated_market: pd.DataFrame,
+    real_market: pd.DataFrame,
+    *,
+    min_points: int = 20,
+) -> StylizedFacts:
+    """Atajo para calcular hechos estilizados a partir de precios OHLC."""
+    sim_col = "close_price" if "close_price" in simulated_market.columns else _pick_price_column(simulated_market)
+    real_col = _pick_price_column(real_market)
+    aligned = min(len(simulated_market), len(real_market))
+    return analyze_stylized_facts(
+        log_returns(simulated_market[sim_col].iloc[:aligned]),
+        log_returns(real_market[real_col].iloc[:aligned]),
+        min_points=min_points,
+    )
+
+
+def combined_calibration_score(metrics: BacktestMetrics, facts: StylizedFacts | None) -> float:
+    """Score de calibración: 70% ajuste de serie, 30% hechos estilizados."""
+    if facts is None:
+        return metrics.composite_score
+    return round(0.7 * metrics.composite_score + 0.3 * facts.penalty, 6)

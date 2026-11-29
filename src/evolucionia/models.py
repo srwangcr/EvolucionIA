@@ -11,6 +11,9 @@ class Species(str, Enum):
     MINER = "miner"
     SPECULATOR = "speculator"
     CONSUMER = "consumer"
+    MARKET_MAKER = "market_maker"
+    ARBITRAGEUR = "arbitrageur"
+    REGULATOR = "regulator"
 
 
 Decision = Literal["buy", "sell", "both", "hold"]
@@ -78,15 +81,21 @@ class Agent(ABC):
         ]
 
     def species_bias(self) -> float:
-        if self.species == Species.MINER:
-            return 0.8
-        if self.species == Species.CONSUMER:
-            return 0.35
-        return 0.6
+        biases = {
+            Species.MINER: 0.8,
+            Species.CONSUMER: 0.35,
+            Species.SPECULATOR: 0.6,
+            Species.MARKET_MAKER: 0.7,
+            Species.ARBITRAGEUR: 0.65,
+            Species.REGULATOR: 0.25,
+        }
+        return biases[self.species]
 
-    def mutate_child(self, new_id: int) -> "Agent":
+    def mutate_child(self, new_id: int, rng: random.Random | None = None) -> "Agent":
+        source = rng or random
+
         def jitter(value: float, spread: float) -> float:
-            return max(0.5, value * random.uniform(1 - spread, 1 + spread))
+            return max(0.5, value * source.uniform(1 - spread, 1 + spread))
 
         return Agent(
             agent_id=new_id,
@@ -176,6 +185,86 @@ class ConsumerAgent(Agent):
         self.risk_tolerance = max(0.05, self.risk_tolerance * (1 + scarcity * 0.01))
 
 
+@dataclass
+class MarketMakerAgent(Agent):
+    """Agente que ofrece liquidez simultánea capturando el diferencial."""
+
+    species: Species = field(default=Species.MARKET_MAKER, init=False)
+
+    def decide(self, price: float, trend: float) -> Decision:
+        spread = max(0.0, self.sell_threshold - self.buy_threshold)
+        # Cuanto mayor es el spread capturable, más agresiva es la cotización.
+        quote_strength = min(1.0, spread / 5.0)
+        trend_adjustment = min(1.0, abs(trend) / max(price, 1e-9)) * self.momentum_bias
+        can_buy = self.balance >= price and quote_strength + 0.25 * trend_adjustment >= 0.45
+        can_sell = self.inventory > 0 and quote_strength + 0.15 * (1.0 - trend_adjustment) >= 0.45
+        if can_buy and can_sell:
+            return "both"
+        if can_sell:
+            return "sell"
+        if can_buy:
+            return "buy"
+        return "hold"
+
+    def evolve(self, scarcity: float) -> None:
+        # El market maker estrecha sus cotizaciones bajo escasez para mantener flujo.
+        compression = 1.0 - min(0.02, max(-0.02, (scarcity - 1.0) * 0.01))
+        self.sell_threshold = max(self.buy_threshold + 0.5, self.sell_threshold * compression)
+        self.risk_tolerance = max(0.05, min(1.5, self.risk_tolerance * (1.0 - scarcity * 0.005)))
+
+
+@dataclass
+class ArbitrageurAgent(Agent):
+    """Agente que explota desviaciones temporales del precio respecto a su media."""
+
+    species: Species = field(default=Species.ARBITRAGEUR, init=False)
+
+    def decide(self, price: float, trend: float) -> Decision:
+        deviation = (self.buy_threshold + self.sell_threshold) / 2.0 - price
+        trend_gap = trend * self.momentum_bias
+        signal = deviation + trend_gap
+        can_buy = signal > 0.35 and self.balance >= price
+        can_sell = signal < -0.35 and self.inventory > 0
+        if can_buy and can_sell:
+            return "both"
+        if can_buy:
+            return "buy"
+        if can_sell:
+            return "sell"
+        return "hold"
+
+    def evolve(self, scarcity: float) -> None:
+        target = (self.buy_threshold + self.sell_threshold) / 2.0
+        # Ancla la referencia al nivel de escasez observado.
+        self.buy_threshold = max(0.5, self.buy_threshold * (1.0 + (scarcity - 1.0) * 0.01))
+        self.sell_threshold = max(target, self.sell_threshold * (1.0 - (scarcity - 1.0) * 0.01))
+        self.risk_tolerance = max(0.05, min(1.5, self.risk_tolerance * (1.0 + (1.0 - scarcity) * 0.01)))
+
+
+@dataclass
+class RegulatorAgent(Agent):
+    """Agente estabilizador que compra por debajo y vende por encima del rango de referencia."""
+
+    species: Species = field(default=Species.REGULATOR, init=False)
+
+    def decide(self, price: float, trend: float) -> Decision:
+        fair_price = (self.buy_threshold + self.sell_threshold) / 2.0
+        band = max(0.5, (self.sell_threshold - self.buy_threshold) / 2.0)
+        deviation = price - fair_price
+        dampening = 1.0 + min(0.5, abs(trend) / max(price, 1e-9)) * self.risk_tolerance
+        if deviation > band and self.inventory > 0:
+            return "sell"
+        if deviation < -band and self.balance >= price:
+            return "buy"
+        if abs(deviation) > band * dampening and self.inventory > 0:
+            return "sell"
+        return "hold"
+
+    def evolve(self, scarcity: float) -> None:
+        # El regulador mantiene su banda y sólo ajusta el apetito al riesgo.
+        self.risk_tolerance = max(0.05, min(1.5, self.risk_tolerance * (1.0 + (scarcity - 1.0) * 0.02)))
+
+
 def create_agent(
     *,
     agent_id: int,
@@ -210,4 +299,12 @@ def create_agent(
         return MinerAgent(**payload)
     if species == Species.SPECULATOR:
         return SpeculatorAgent(**payload)
-    return ConsumerAgent(**payload)
+    if species == Species.CONSUMER:
+        return ConsumerAgent(**payload)
+    if species == Species.MARKET_MAKER:
+        return MarketMakerAgent(**payload)
+    if species == Species.ARBITRAGEUR:
+        return ArbitrageurAgent(**payload)
+    if species == Species.REGULATOR:
+        return RegulatorAgent(**payload)
+    raise ValueError(f"Especie no soportada: {species}")

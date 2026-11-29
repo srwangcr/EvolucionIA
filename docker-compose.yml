@@ -9,6 +9,53 @@ services:
       - "5432:5432"
     volumes:
       - evolucionia_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolucionia"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    command: evolucionia serve --host 0.0.0.0 --port 8000
+    environment: &app_env
+      DATABASE_URL: postgresql+psycopg2://evolucionia:evolucionia@postgres:5432/evolucionia
+      SHOCK_PROFILE: baseline
+      SNAPSHOT_EVERY: "10"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data:ro
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: evolucionia worker --poll-interval 1
+    environment: *app_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data:ro
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+
+  dashboard:
+    build: .
+    command: streamlit run src/evolucionia/dashboard.py --server.address 0.0.0.0 --server.port 8501
+    environment: *app_env
+    ports:
+      - "8501:8501"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data:ro
+    restart: unless-stopped
 
 volumes:
   evolucionia_pgdata:

@@ -14,6 +14,9 @@ pub enum Species {
     Miner,
     Speculator,
     Consumer,
+    MarketMaker,
+    Arbitrageur,
+    Regulator,
 }
 
 impl From<&str> for Species {
@@ -22,6 +25,9 @@ impl From<&str> for Species {
             "miner" => Species::Miner,
             "speculator" => Species::Speculator,
             "consumer" => Species::Consumer,
+            "market_maker" => Species::MarketMaker,
+            "arbitrageur" => Species::Arbitrageur,
+            "regulator" => Species::Regulator,
             _ => Species::Consumer,
         }
     }
@@ -33,6 +39,9 @@ impl From<Species> for String {
             Species::Miner => "miner".to_string(),
             Species::Speculator => "speculator".to_string(),
             Species::Consumer => "consumer".to_string(),
+            Species::MarketMaker => "market_maker".to_string(),
+            Species::Arbitrageur => "arbitrageur".to_string(),
+            Species::Regulator => "regulator".to_string(),
         }
     }
 }
@@ -64,6 +73,9 @@ impl Agent {
             Species::Miner => self.decide_miner(price, trend),
             Species::Speculator => self.decide_speculator(price, trend),
             Species::Consumer => self.decide_consumer(price, trend),
+            Species::MarketMaker => self.decide_market_maker(price, trend),
+            Species::Arbitrageur => self.decide_arbitrageur(price, trend),
+            Species::Regulator => self.decide_regulator(price, trend),
         }
     }
 
@@ -150,6 +162,50 @@ impl Agent {
         Decision::Hold
     }
 
+    fn decide_market_maker(&self, price: f64, trend: f64) -> Decision {
+        let spread = (self.sell_threshold - self.buy_threshold).max(0.0);
+        let quote_strength = (spread / 5.0).min(1.0);
+        let trend_adjustment = (trend.abs() / price.max(1e-9)).min(1.0) * self.momentum_bias;
+        let can_buy = self.balance >= price && quote_strength + 0.25 * trend_adjustment >= 0.45;
+        let can_sell = self.inventory > 0 && quote_strength + 0.15 * (1.0 - trend_adjustment) >= 0.45;
+        match (can_buy, can_sell) {
+            (true, true) => Decision::Both,
+            (false, true) => Decision::Sell,
+            (true, false) => Decision::Buy,
+            (false, false) => Decision::Hold,
+        }
+    }
+
+    fn decide_arbitrageur(&self, price: f64, trend: f64) -> Decision {
+        let deviation = (self.buy_threshold + self.sell_threshold) / 2.0 - price;
+        let signal = deviation + trend * self.momentum_bias;
+        let can_buy = signal > 0.35 && self.balance >= price;
+        let can_sell = signal < -0.35 && self.inventory > 0;
+        match (can_buy, can_sell) {
+            (true, true) => Decision::Both,
+            (false, true) => Decision::Sell,
+            (true, false) => Decision::Buy,
+            (false, false) => Decision::Hold,
+        }
+    }
+
+    fn decide_regulator(&self, price: f64, trend: f64) -> Decision {
+        let fair_price = (self.buy_threshold + self.sell_threshold) / 2.0;
+        let band = ((self.sell_threshold - self.buy_threshold) / 2.0).max(0.5);
+        let deviation = price - fair_price;
+        let dampening = 1.0 + (trend.abs() / price.max(1e-9)).min(0.5) * self.risk_tolerance;
+        if deviation > band && self.inventory > 0 {
+            return Decision::Sell;
+        }
+        if deviation < -band && self.balance >= price {
+            return Decision::Buy;
+        }
+        if deviation.abs() > band * dampening && self.inventory > 0 {
+            return Decision::Sell;
+        }
+        Decision::Hold
+    }
+
     pub fn evolve(&mut self, scarcity: f64) {
         match self.species {
             Species::Miner => {
@@ -167,6 +223,20 @@ impl Agent {
                 self.energy = (self.energy - scarcity * 0.15).max(0.0);
                 self.risk_tolerance = (self.risk_tolerance * (1.0 + scarcity * 0.01)).max(0.05);
             }
+            Species::MarketMaker => {
+                let compression = 1.0 - (scarcity - 1.0) * 0.01;
+                self.sell_threshold = (self.sell_threshold * compression).max(self.buy_threshold + 0.5);
+                self.risk_tolerance = (self.risk_tolerance * (1.0 - scarcity * 0.005)).max(0.05);
+            }
+            Species::Arbitrageur => {
+                let target = (self.buy_threshold + self.sell_threshold) / 2.0;
+                self.buy_threshold = (self.buy_threshold * (1.0 + (scarcity - 1.0) * 0.01)).max(0.5);
+                self.sell_threshold = (self.sell_threshold * (1.0 - (scarcity - 1.0) * 0.01)).max(target);
+                self.risk_tolerance = (self.risk_tolerance * (1.0 + (1.0 - scarcity) * 0.01)).max(0.05);
+            }
+            Species::Regulator => {
+                self.risk_tolerance = (self.risk_tolerance * (1.0 + (scarcity - 1.0) * 0.02)).max(0.05);
+            }
         }
     }
 
@@ -182,11 +252,18 @@ impl Agent {
             } else {
                 self.energy = (self.energy - 3.0 * scarcity).max(0.0);
             }
+        } else if self.species == Species::MarketMaker {
+            self.balance += 0.25 / scarcity.max(0.75);
+            self.energy = (self.energy - 0.9 * scarcity).max(0.0);
         } else {
             self.energy = (self.energy - 0.8 * scarcity).max(0.0);
         }
 
-        if self.energy <= 0.0 && self.species != Species::Speculator && self.inventory <= 0 {
+        let durable = matches!(
+            self.species,
+            Species::Speculator | Species::MarketMaker | Species::Arbitrageur | Species::Regulator
+        );
+        if self.energy <= 0.0 && !durable && self.inventory <= 0 {
             self.alive = false;
         }
     }
@@ -216,7 +293,7 @@ pub struct Transaction {
 // RESULTADO DE TICK (con transacciones)
 // ============================================================
 
-#[pyclass]
+#[pyclass(skip_from_py_object)]
 #[derive(Clone)]
 pub struct TickResult {
     #[pyo3(get)]
@@ -245,7 +322,9 @@ pub struct RustSimulationEngine {
     price: f64,
     rng: SmallRng,
     generation_length: i32,
+    #[allow(dead_code)]
     resource_name: String,
+    generation: i32,
 }
 
 #[pymethods]
@@ -296,10 +375,100 @@ impl RustSimulationEngine {
             rng: SmallRng::seed_from_u64(seed),
             generation_length,
             resource_name,
+            generation: 0,
         })
     }
 
-    pub fn run_tick(&mut self, tick: i32, shock: f64) -> PyResult<TickResult> {
+    /// Reproducción genética determinista (elite por riqueza + blend/mutación).
+    fn reproduce(&mut self) {
+        if self.agents.len() < 2 || self.generation_length <= 0 {
+            return;
+        }
+        let mut ranked: Vec<(usize, f64)> = self
+            .agents
+            .iter()
+            .enumerate()
+            .filter(|(_, agent)| agent.alive)
+            .map(|(index, agent)| (index, agent.wealth(self.price)))
+            .filter(|(_, wealth)| *wealth >= 85.0)
+            .collect::<Vec<_>>();
+        if ranked.len() < 2 {
+            return;
+        }
+        ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        let elite_size = (ranked.len() / 3).max(2).min(ranked.len());
+        let elite: Vec<usize> = ranked.into_iter().take(elite_size).map(|(index, _)| index).collect();
+
+        let mut next_id = self.agents.iter().map(|agent| agent.agent_id).max().unwrap_or(0) + 1;
+        let births = 4.min(elite.len());
+        for index in 0..births {
+            let parent_a_idx = elite[index % elite.len()];
+            let parent_b_idx = elite[(index + 1) % elite.len()];
+            if parent_a_idx == parent_b_idx {
+                continue;
+            }
+            if self.rng.gen::<f64>() > 0.85 {
+                continue;
+            }
+            let parent_a = self.agents[parent_a_idx].clone();
+            let parent_b = self.agents[parent_b_idx].clone();
+            let dominant = if parent_a.wealth(1.0) >= parent_b.wealth(1.0) {
+                &parent_a
+            } else {
+                &parent_b
+            };
+
+            let mut blend = |left: f64, right: f64, low: f64, high: f64, sigma: f64| {
+                let alpha = 0.35;
+                let mut value = left - alpha * (left - right);
+                if self.rng.gen::<f64>() < 0.45 {
+                    value += self.rng.gen::<f64>() * 2.0 * sigma - sigma;
+                }
+                value.clamp(low, high)
+            };
+            let buy = blend(parent_a.buy_threshold, parent_b.buy_threshold, 1.5, 24.0, 0.18);
+            let sell = blend(parent_a.sell_threshold, parent_b.sell_threshold, 2.0, 30.0, 0.18)
+                .max(buy + 0.25);
+            let production = blend(
+                parent_a.production_rate as f64,
+                parent_b.production_rate as f64,
+                1.0,
+                6.0,
+                0.18,
+            )
+            .round() as i32;
+            let risk = blend(parent_a.risk_tolerance, parent_b.risk_tolerance, 0.05, 1.5, 0.18);
+            let momentum = blend(parent_a.momentum_bias, parent_b.momentum_bias, 0.05, 1.5, 0.18);
+            let reproduction = blend(
+                parent_a.reproduction_drive,
+                parent_b.reproduction_drive,
+                0.05,
+                1.5,
+                0.18,
+            );
+            let child = Agent {
+                agent_id: next_id,
+                species: dominant.species,
+                balance: (dominant.balance * 0.2).max(0.0),
+                inventory: 0,
+                energy: (dominant.energy * 0.75).max(5.0),
+                buy_threshold: buy,
+                sell_threshold: sell,
+                production_rate: production.max(1),
+                risk_tolerance: risk,
+                momentum_bias: momentum,
+                reproduction_drive: reproduction,
+                alive: true,
+                generation: dominant.generation + 1,
+            };
+            self.agents.push(child);
+            next_id += 1;
+        }
+        self.generation += 1;
+    }
+
+    #[pyo3(signature = (tick, shock, trend=0.0))]
+    pub fn run_tick(&mut self, tick: i32, shock: f64, trend: f64) -> PyResult<TickResult> {
         // 1. Evolución y producción
         for agent in self.agents.iter_mut() {
             if agent.alive {
@@ -310,7 +479,6 @@ impl RustSimulationEngine {
 
         // 2. Recolectar agentes vivos
         let alive_count = self.agents.iter().filter(|a| a.alive).count();
-        let trend = 0.0;
 
         // 3. Decisiones
         let mut buyers = Vec::new();
@@ -401,8 +569,11 @@ impl RustSimulationEngine {
         let swing = 0.08 * pressure / (alive_count as f64).max(1.0);
         self.price = (self.price * (1.0 + swing) * shock).max(0.75).min(250.0);
 
-        // 6. Limpiar muertos
+        // 6. Limpiar muertos y reproducir si toca generación
         self.agents.retain(|a| a.alive);
+        if self.generation_length > 0 && tick % self.generation_length == 0 {
+            self.reproduce();
+        }
 
         Ok(TickResult {
             tick,
@@ -421,6 +592,10 @@ impl RustSimulationEngine {
 
     pub fn get_alive_count(&self) -> usize {
         self.agents.iter().filter(|a| a.alive).count()
+    }
+
+    pub fn get_generation(&self) -> i32 {
+        self.generation
     }
 
     pub fn get_agents(&self, py: Python) -> Vec<HashMap<String, Py<PyAny>>> {

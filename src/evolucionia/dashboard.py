@@ -181,10 +181,17 @@ def plot_survival(agent_df: pd.DataFrame, current_tick: int | None = None):
         return fig
     
     survival = agent_df.groupby(["tick", "species"])["alive"].mean().reset_index()
-    species_names = {"miner": "⛏️ Mineros", "speculator": "📈 Especuladores", "consumer": "🛒 Consumidores"}
-    
+    species_names = {
+        "miner": "⛏️ Mineros",
+        "speculator": "📈 Especuladores",
+        "consumer": "🛒 Consumidores",
+        "market_maker": "🏦 Market makers",
+        "arbitrageur": "⚖️ Arbitrajistas",
+        "regulator": "🛡️ Reguladores",
+    }
+
     fig = go.Figure()
-    for species in ["miner", "speculator", "consumer"]:
+    for species in species_names:
         data = survival[survival["species"] == species]
         if not data.empty:
             fig.add_trace(go.Scatter(

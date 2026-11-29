@@ -5,7 +5,7 @@ from typing import Iterable
 from uuid import uuid4
 
 import pandas as pd
-from sqlalchemy import Boolean, DateTime, Float, Index, Integer, String, create_engine, select, update, event
+from sqlalchemy import Boolean, DateTime, Float, Index, Integer, JSON, String, create_engine, select, update, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 
@@ -30,6 +30,28 @@ class SimulationRunRow(Base):
     total_transactions: Mapped[int | None] = mapped_column(Integer, nullable=True)
     surviving_agents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     mean_wealth: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class SimulationJobRow(Base):
+    """Cola durable de simulaciones remotas (TRL 7)."""
+
+    __tablename__ = "simulation_jobs"
+    __table_args__ = (
+        Index("ix_simulation_jobs_status_created", "status", "created_at"),
+        Index("ix_simulation_jobs_worker", "worker_id"),
+    )
+
+    job_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    status: Mapped[str] = mapped_column(String(24), default="queued", index=True)
+    priority: Mapped[int] = mapped_column(Integer, default=0)
+    payload: Mapped[dict] = mapped_column(JSON)
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    error: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    worker_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class TransactionRow(Base):

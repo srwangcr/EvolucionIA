@@ -52,11 +52,28 @@ def _normalize_genes(genes: list[float]) -> list[float]:
 
 
 def build_toolbox(seed: int) -> base.Toolbox:
+    """Toolbox con RNG propio: los resultados no dependen del estado global de ``random``."""
     rng = random.Random(seed)
     toolbox = base.Toolbox()
+
+    def blend(ind1: list[float], ind2: list[float]) -> tuple[list[float], list[float]]:
+        alpha = 0.35
+        for index in range(min(len(ind1), len(ind2))):
+            low = ind1[index] - alpha * (ind1[index] - ind2[index])
+            high = ind2[index] + alpha * (ind1[index] - ind2[index])
+            ind1[index] = low
+            ind2[index] = high
+        return ind1, ind2
+
+    def gaussian_mutation(individual: list[float]) -> tuple[list[float]]:
+        for index in range(len(individual)):
+            if rng.random() < 0.45:
+                individual[index] += rng.gauss(0.0, 0.18)
+        return (individual,)
+
     toolbox.register("clone", lambda genome: _CREATOR.Genome(list(genome)))
-    toolbox.register("mate", tools.cxBlend, alpha=0.35)
-    toolbox.register("mutate", tools.mutGaussian, mu=0.0, sigma=0.18, indpb=0.45)
+    toolbox.register("mate", blend)
+    toolbox.register("mutate", gaussian_mutation)
     toolbox.register("random", rng.random)
     return toolbox
 
